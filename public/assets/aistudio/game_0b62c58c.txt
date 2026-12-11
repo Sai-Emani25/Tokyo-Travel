@@ -1,0 +1,151 @@
+Project Design & Engineering Blueprint: Cel-Shaded Anime Browser World
+A technical and artistic specification for executing an interactive, stylized 3D open-world environment running purely via WebGL in standard web browsers.
+1. Project Vision & Experience Pillars
+Core Goal
+Deliver an instant-loading, zero-install 3D exploration experience engineered to hit 60 FPS on standard modern hardware and mobile devices without proprietary runtimes or app store distribution.
+Visual Aesthetic
+The world mimics modern Japanese anime film direction and printed manga:
+
+●	Lighting Model: High-key, two-tone cel shading paired with soft atmospheric scattering.
+●	Line Art: Consistent, resolution-independent charcoal ink silhouettes (#1e2229) encasing character geometry and environmental landmarks.
+●	Palette: Sun-bleached coastal tones—pastel teal atmosphere, warm cream concrete, oxidized metals, and saturated primary accents on town props (red postal bins, yellow road lines).
+●	Interface: Diegetic speech balloons with comic-book tail offsets, dynamic typewriter typography, and translucent glass-morphism HUD overlays.
+Gameplay Loop
+●	Third-Person Traversal: Responsive running, jumping, and slope-adapted walking across a contiguous hillside landscape.
+●	Environmental Exploration: Ascending from a sloped transit road down to a sunlit harbor cafe via overpasses and pedestrian staircases.
+●	Narrative Interaction: Proximity-driven conversational encounters with animated townsfolk utilizing interactive comic panels and branching choices.
+●	Personalization & Ambience: Real-time toggles for lofi/environmental audio tracks, character wardrobe swaps, and free-fly photo framing.
+2. Technical Architecture & Open-Source Stack
+The application uses an entirely open-source, local-first production stack configured for modern web assembly and GPU pipelines.
+
+Architecture Layer	Core Technology	Primary Version / Source	Engineering Role
+Core Engine	Three.js	three (v0.160+)	Scene graph, WebGL2 rendering context, shadow mapping, and asset ingestion.
+Component Layer	React Three Fiber	@react-three/fiber	Declarative 3D component management, lifecycle mounting, and state synchronicity.
+3D Ecosystem Helpers	Drei	@react-three/drei	Dynamic camera rigging, billboard management, GLTF preloading, and canvas utilities.
+Physics & Collision	Rapier3D	@react-three/rapier	WASM-driven rigid-body simulations, raycast ground testing, and kinematics.
+Stylization Pipeline	Custom GLSL Shaders	WebGL2 Native	Inverted hull outline passes, 3-tier stepped ramp lighting, and vertex-displaced water.
+World Modeling	Blender	4.x Open Source	Low-poly mesh authoring, vertex-color ID baking, and lightmap ambient occlusion.
+Character Rigging	VRoid Studio & Mixamo	Free / Web Runtime	Base humanoid armature generation and FBX skeletal animation libraries.
+Spatial Audio	Howler.js	howler	Distance-attenuated 3D audio, footsteps, ocean ambient layers, and UI SFX.
+Build & Bundle	Vite	vite	ES module hot reloading, asset tree-shaking, and Draco/KTX2 asset compression.
+3. Visual Pipeline & Shader Breakdown
+Cel-Shading (Toon Lighting Model)
+To break away from generic PBR photorealism, surfaces evaluate lighting using sharp, stepped intensity bands.
+
+●	Ramp Generation: A discrete 3-tone 1D DataTexture (rgb(70, 75, 90) for shadow, rgb(190, 195, 205) for mid-tone, and rgb(255, 255, 255) for highlight) is passed into the gradientMap slot of a MeshToonMaterial.
+●	Light Balance: A key warm DirectionalLight (#fff7e6, intensity 1.4) casts sharp directional shadows, while an opposing HemisphereLight (#99e6ff sky, #e6af8e ground, intensity 0.65) fills shadowed geometry with anime-style cool tinting.
+Ink Outlines (Inverted Hull Technique)
+Edge detection post-processing often introduces screen-space noise and artifacts around fine geometry like fingers or hair. We utilize the Inverted Hull approach directly on the geometry pass:
+
+1.	Meshes are cloned or rendered with an outline material pass using side: THREE.BackSide.
+2.	A custom vertex shader pushes vertices outwards along their normal vectors:
+
+vec3 displacedPosition = position + normal * uOutlineWidth;
+gl_Position = projectionMatrix * modelViewMatrix * vec4(displacedPosition, 1.0);
+
+3.	Outlines are assigned an unlit constant color (#1e2229), with widths calibrated between 0.015 and 0.03 world units.
+4.	Vertex normals are smoothed/averaged inside Blender prior to export to eliminate outline fractures across sharp geometric creases.
+Surface & Environment Craft
+●	Polygon Budgets: Strict ceiling of < 50,000 active triangles per scene view. Architectural geometry uses clean, non-beveled edges relying on the ink outline to provide visual depth.
+●	Lightmaps: Blender-baked ambient occlusion maps (2048x2048 atlas) baked directly into the second UV channel (uv2) to introduce subtle contact shadows under roof eves and stairwells.
+●	Stylized Water: A custom plane vertex shader creates undulating low-frequency sine waves with an edge-depth intersection mask rendering white foam lines (#ffffff) wherever water meshes intersect terrain or pier pilings.
+●	Skybox: Hemispherical backdrop textured with static painterly cirrus clouds, integrated with a subtle UV scroll offset (+0.0002 per frame).
+4. World Layout & Interactive Mechanics
+Environmental Zones
+Zone 1: The Hillside Town Street
+●	Elevation & Flow: A 12-degree sloped asphalt road featuring pedestrian crosswalk decals, sidewalk curbs, and guardrails.
+●	Props & Detailing: Overhead modular utility poles with catenary wires, a high-detail Japanese vending machine emitting ambient point light, a classic cylindrical red postbox, and a concrete overpass bridging the street.
+●	Buildings: Clustered two-story mixed-use architecture (ground-floor open storefronts, upper-floor residential balconies with air conditioning units).
+Zone 2: The Coastal Overlook & Harbor Cafe
+●	Transition: Connected to Zone 1 via a descending public stone staircase winding along a seaside seawall.
+●	Atmosphere: An open-air wooden promenade flanked by painted wooden railings, parasols, seaside tables, and dynamic fishing boats bobbing on the water surface.
+●	NPC Nodes: Features the primary quest giver NPC situated behind a cafe counter with idle cleaning animations.
+Core Mechanics & Controls
+[ User Input: Keyboard / Gamepad / Virtual Touchpad ]
+                       │
+                       ▼
+[ Kinematic Character Controller (Rapier3D) ] ──── Raycast ───► [ Terrain Slope Snapping ]
+                       │
+                       ▼
+[ Dynamic Spring-Arm Third-Person Camera ] ── Collision Sphere ─► [ Wall Avoidance / Occlusion ]
+                       │
+                       ▼
+[ Spatial Trigger Sensors (Radius: 2.5m) ] ── Proximity Check ─► [ Speech Bubble HUD / Quests ]
+
+●	Character Controller: Kinematic character rigid body with a capsule collider. Uses continuous raycasting (0.2m probe beneath base) for reliable slope snapping, preventing sliding or erratic airborne states on staircases.
+●	Camera Rig: Dynamic spring-arm system trailing 4.0m behind and 1.8m above the player character. Implements a camera collision sphere; when geometry occludes the line of sight between the pivot and the lens, the camera linearly interpolates closer along the raycast normal.
+●	Comic Dialogue System: Spatial interaction trigger at 2.5m radius from NPCs. Initiates an interactive DOM overlay:
+○	Speech balloon anchored to the 3D head bone projected into 2D screen coordinates.
+○	Comic-style dialogue box with a speech tail pointing toward the speaker.
+○	Audio-synthesized typewriter text playback (35ms per character).
+●	Docked HUD Layer: Unobtrusive right-edge control array:
+○	Quest Tracker: Active objective display.
+○	Audio Control: Dynamic cross-fading between street ambient noise and seaside music.
+○	Wardrobe Selector: Swaps character material palettes and mesh attachments instantaneously without reloading assets.
+○	Photo Mode: Detaches the camera rig and activates high-resolution canvas capture with UI concealment.
+5. Step-by-Step Production Roadmap
+Phase 1: Graybox & Physics Prototype
+●	Initialize modern web repository using Vite, React Three Fiber, and @react-three/rapier.
+●	Build standard primitive level geometry (slopes, overpasses, stairs) to dial in physical movement parameters.
+●	Implement character movement logic (wasd, jump, sprint, and camera orbit controls).
+Phase 2: Custom Toon & Inverted-Hull Outline Shader Rig
+●	Establish global rendering pipeline settings: tone mapping, disable standard antialiasing if using custom edge passes, or verify MSAA support.
+●	Construct the inverted-hull outline prototype: write a reusable Three.js custom material/component that extrudes backfaces.
+●	Define global three-band lighting textures and configure warm/cool environment illumination.
+Phase 3: Blender Modular Town Kit, Texture Baking & Draco GLB Export
+●	Model low-poly architectural components snapped to a 1m grid system.
+●	Author stylized diffuse textures using flat colors and intentional painterly brushwork.
+●	Bake ambient occlusion lightmaps into secondary UVs.
+●	Export world assets using Draco geometry compression and WebP/KTX2 texture formatting to preserve bandwidth.
+Phase 4: Character Rigging, Animations, NPC Dialogue System & HUD Polish
+●	Rig base anime avatar using VRoid Studio and import locomotion sequences (Idle, Walk, Run, Talk).
+●	Implement state-machine-driven animation blending based on Rapier rigid body velocities.
+●	Build the React-based HTML/CSS HUD overlay, linking 3D world projections to 2D screen-space coordinates.
+●	Wire up proximity detection triggers and typewriter dialogue trees.
+Phase 5: Performance Optimization & Static Deployment
+●	Convert duplicate environmental elements (utility poles, street lamps, fences, trees) into THREE.InstancedMesh.
+●	Audit total network payload to maintain an initial delivery weight under 15 MB.
+●	Configure production build targets, asset caching headers, and deploy to modern static hosting infrastructure (Vercel, Cloudflare Pages, or GitHub Pages).
+6. Master Prompt for Google AI Studio
+Copy and paste the exact text block below into Google AI Studio (Build / Code / Gemini 1.5 Pro) to generate the complete foundational architecture and playable codebase.
+
+You are an elite Creative Technologist, WebGL Specialist, and Senior Frontend Engineer specializing in Three.js, React Three Fiber (R3F), and stylized custom shaders.
+
+Your task is to write a complete, robust, production-ready, single-page interactive 3D browser prototype running a cel-shaded, hand-drawn anime world.
+
+### CORE ARCHITECTURAL REQUIREMENTS:
+1. Framework & Stack:
+   - Modern React with React Three Fiber (`@react-three/fiber`), Drei (`@react-three/drei`), and Rapier Physics (`@react-three/rapier`).
+   - Tailwind CSS or clean inline CSS-in-JS for high-aesthetic UI overlays.
+   - Zero external binary assets required for initial initialization: Generate procedural low-poly geometry (slopes, town props, vending machine, stairs) and use procedural canvas textures for toon ramps, road markings, and character representations.
+
+2. Visual & Shader Pipeline:
+   - Cel Shading: Implement a 3-tier stepped toon lighting material. Construct a custom 3-color DataTexture gradient ramp (deep shadow, warm mid-tone, highlight).
+   - Inverted Hull Outlines: Implement a reusable component or shader material rendering the mesh back-faces (`THREE.BackSide`) with outward-extruded vertex normals (extrusion: 0.02) tinted charcoal (#1e2229).
+   - Atmosphere: Set a pastel teal clear color (#9be2e8), warm sunlight (#fff5e0), and soft sky blue ambient fill.
+
+3. World Layout (Procedural Anime Town):
+   - Hillside Street: A sloped ground section (10 to 15 degrees) with asphalt coloring, painted lane dashes, sidewalks, and stepped pedestrian platforms.
+   - Props: Build distinct low-poly anime props using primitives:
+     * Japanese Vending Machine (glowing drinks panel, coin slot, emissive frame).
+     * Classic Red Postal Box.
+     * Utility Poles with catenary line segments.
+     * Coastal Overlook: A flat promenade ledge with railings overlooking a low-poly animated blue water plane with foam specular edges.
+
+4. Character Controller & Camera:
+   - Implement a functional Third-Person Kinematic Character Controller with arrow/WASD keyboard controls.
+   - Ground Raycasting / Slope Snapping: Ensure the player smoothly navigates the sloped street and stairs without bouncing or floating.
+   - Dynamic Camera Rig: Third-person spring-arm camera that smoothly tracks behind the player with mouse orbit controls and prevents clipping below the ground plane.
+
+5. Interactive Comic UI Overlay:
+   - Place an interactive NPC on the coastal overlook.
+   - When the player enters a 2.5m proximity zone, trigger a stylized Japanese comic-book speech balloon:
+     * Anchored above the NPC's 3D coordinate and projected to screen-space.
+     * White background, crisp charcoal border, offset drop shadow, and speech pointer tail.
+     * Typewriter text animation revealing dialogue line by line.
+   - Minimalist Right-Hand HUD: Clean buttons for "Audio Toggle", "Change Outfit" (swaps material palette), and "Photo Mode".
+
+6. Code Quality Standards:
+   - Write clean, modular, production-ready code with complete components (no placeholder comments like "// implement logic here").
+   - Handle window resize, device pixel ratios, cleanup/disposal of geometries/materials, and strict error-free Three.js lifecycles.
+

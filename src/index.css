@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #7fd1d8;
+    font-family: "M PLUS Rounded 1c", "Space Grotesk", system-ui, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+
+.comic-panel {
+  background: #fffdf8;
+  border: 3px solid #1d222b;
+  box-shadow: 5px 5px 0px #1d222b;
+}
+
+.comic-panel-sm {
+  background: #fffdf8;
+  border: 2.5px solid #1d222b;
+  box-shadow: 3px 3px 0px #1d222b;
+}
+
+.comic-btn {
+  border: 2.5px solid #1d222b;
+  box-shadow: 3px 3px 0px #1d222b;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+}
+
+.comic-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0px #1d222b;
+}
+
+.comic-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #1d222b;
+}
+
+.comic-text-stroke {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 4px #1d222b;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

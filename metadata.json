@@ -1,0 +1,6 @@
+{
+  "name": "Shiokaze Hills",
+  "description": "A sunlit cel-shaded 3D anime coastal town to explore with ink outlines, comic speech bubbles, and a cozy harbor quest.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
